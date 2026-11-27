@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Recherche de vols</title>
+<!--
+  Formulaire de lancement des recherches de vols (cahier des charges §2, demande D-004).
+  Page statique SANS AUCUN SECRET. Le jeton GitHub est saisi une fois par appareil et reste
+  dans le navigateur (localStorage). Il declenche le workflow recherche_vols.yml du depot prive
+  BGrivet/veille-vols et lit la liste des derniers lancements.
+-->
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#e8e6e1;font-family:Inter,'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1d1d1b}
+button,input{font-family:inherit;color:inherit}
+button{cursor:pointer}
+a{color:#1f4e8c}a:hover{color:#163a69}
+header{background:#1f4e8c;color:#fff;padding:14px 16px}
+.hwrap{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+h1{margin:0;font-size:20px;font-weight:700}
+.sous{font-size:12px;opacity:.85}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(255,255,255,.15);padding:4px;border-radius:10px}
+.modes button{height:40px;padding:0 18px;border-radius:8px;border:0;background:transparent;color:#fff;font-size:15px;font-weight:600}
+.modes button[aria-pressed=true]{background:#fff;color:#1d1d1b}
+.page{max-width:1240px;margin:0 auto;padding:16px;display:flex;flex-wrap:wrap;gap:16px}
+main{flex:999 1 560px;min-width:0;display:grid;grid-template-columns:1fr;gap:14px;align-content:start;align-items:start}
+aside{flex:1 1 300px;display:flex;flex-direction:column;gap:14px}
+@media (min-width:900px){
+  .page{padding:24px 32px;gap:24px}
+  main{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .large{grid-column:1/-1}
+  aside{max-width:380px}
+  header{padding:16px 32px}
+}
+.carte{background:#fff;border:1px solid #d6d3cc;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.titre{font-size:14px;font-weight:700}
+.aide{font-size:12px;color:#5f5e5a}
+.intro{margin:0;font-size:13px;color:#5f5e5a}
+label.l{font-size:12px;color:#5f5e5a}
+input.iata{height:48px;border:1px solid #c9c5bc;border-radius:10px;padding:0 12px;font-size:20px;font-weight:600;letter-spacing:2px;width:100%;text-transform:uppercase}
+input.date,input.jeton{height:44px;border:1px solid #c9c5bc;border-radius:10px;padding:0 8px;font-size:14px;width:100%}
+.trajet{display:flex;align-items:flex-end;gap:8px}
+.trajet>div{flex:1;display:flex;flex-direction:column;gap:6px}
+.bt{height:44px;min-width:44px;border-radius:10px;border:1px solid #c9c5bc;background:#f6f5f2;font-size:20px;display:inline-flex;align-items:center;justify-content:center}
+.bt.blanc{background:#fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ebe9e4;padding:3px;border-radius:10px}
+.seg button{height:40px;border-radius:8px;border:0;background:transparent;font-size:13px;font-weight:600;color:#3d3c39}
+.seg button[aria-pressed=true]{background:#fff;color:#1d1d1b;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chip{height:44px;border-radius:10px;font-size:14px;font-weight:600;background:#f6f5f2;color:#3d3c39;border:1px solid #c9c5bc}
+.chip[aria-pressed=true]{background:#1f4e8c;color:#fff;border-color:#1f4e8c}
+.pilule{height:36px;padding:0 12px;border-radius:18px;border:1px solid #c9c5bc;background:#f6f5f2;font-size:12px;font-weight:500}
+.ligne-pilules{display:flex;gap:6px;flex-wrap:wrap}
+.deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.deux>div{display:flex;flex-direction:column;gap:4px}
+.jours{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.jour{height:44px;border-radius:10px;font-size:14px;font-weight:700}
+.cotes{display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:900px){.cotes{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}}
+.cote{display:flex;flex-direction:column;gap:8px}
+.creneau{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:8px 10px;border-radius:10px}
+.creneau .nom{font-size:13px;font-weight:600;min-width:76px}
+.pas{display:flex;align-items:center;gap:2px}
+.pas .v{min-width:44px;text-align:center;font-weight:700;font-size:16px}
+.bascule{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600}
+.bascule input{width:24px;height:24px;accent-color:#1f4e8c}
+.alerte{margin:0;font-size:12px;color:#7a2e00;background:#fbe3d2;border-radius:8px;padding:8px 10px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stepper .v{flex:1;text-align:center;font-size:17px;font-weight:700}
+.resume{font-size:14px;line-height:1.6}
+.lancer{height:54px;border-radius:12px;border:0;background:#1f4e8c;color:#fff;font-size:16px;font-weight:600;width:100%}
+.lancer:disabled{background:#9aa9be;cursor:not-allowed}
+.etat{border-radius:12px;padding:10px 14px;font-size:13px}
+.etat.ok{background:#e9f5ec;border:1px solid #9ccaa6;color:#1e4d2b}
+.etat.ko{background:#fdecea;border:1px solid #f3c5c0;color:#8e1c12}
+.run{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eeebe5}
+.run button.reprendre{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.run button.reprendre:focus-visible{outline:2px solid #1f4e8c;outline-offset:2px}
+.run .t{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.run .q{font-size:12px;color:#5f5e5a}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:12px;white-space:nowrap;text-decoration:none}
+.b-cours{background:#fdebdc;color:#7a3a0e}.b-ok{background:#e5f3e8;color:#1e4d2b}
+.b-ko{background:#fde6ee;color:#8a1f45}.b-gris{background:#ebe9e4;color:#3d3c39}
+.lien{all:unset;cursor:pointer;color:#1f4e8c;font-size:12px;text-decoration:underline}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <div><h1>Recherche de vols</h1><div class="sous">Réponse par mail avec rapport HTML joint</div></div>
+  <div class="modes" role="group" aria-label="Mode de recherche">
+    <button type="button" data-a="mode" data-v="explo">Exploration</button>
+    <button type="button" data-a="mode" data-v="ligne">Ligne</button>
+  </div>
+</div></header>
+
+<div class="page">
+  <main id="formulaire"></main>
+  <aside>
+    <section class="carte" id="carte-jeton" hidden>
+      <div class="titre">Connexion à GitHub (une fois par appareil)</div>
+      <p class="intro">Colle ici ton jeton GitHub « fine-grained » limité au dépôt <strong>veille-vols</strong>,
+        permission <em>Actions : read and write</em>. Il reste uniquement dans ce navigateur.</p>
+      <input class="jeton" id="jeton" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-label="Jeton GitHub">
+      <button type="button" class="lancer" data-a="jeton-ok">Enregistrer sur cet appareil</button>
+    </section>
+    <section class="carte">
+      <div class="titre">Résumé</div>
+      <div class="resume" id="resume"></div>
+      <div class="aide" id="estimation"></div>
+      <button type="button" class="lancer" id="lancer" data-a="lancer">Lancer la recherche</button>
+      <div id="retour" role="status" hidden></div>
+    </section>
+    <section class="carte" id="carte-runs">
+      <div class="titre">Dernières recherches</div>
+      <div id="runs"><span class="aide">—</span></div>
+      <div class="aide">Un clic sur une recherche reprend ses paramètres dans le formulaire.</div>
+    </section>
+    <div class="aide" style="padding:0 4px">Réponse à bruno.grivet@outlook.fr ·
+      <button type="button" class="lien" data-a="jeton-oublier" id="oublier" hidden>oublier le jeton de cet appareil</button></div>
+  </aside>
+</div>
+
+<script>
+(function () {
+'use strict';
+var DEPOT = 'BGrivet/veille-vols', WORKFLOW = 'recherche_vols.yml', BRANCHE = 'main';
+var API = 'https://api.github.com/repos/' + DEPOT + '/actions/workflows/' + WORKFLOW;
+var PREFIXE_RUN = 'Recherche vols ';
+var CLE_JETON = 'rv_jeton', CLE_ETAT = 'rv_etat';
+
+var JOURS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+var LETTRE = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+var NOM = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+var ABR = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+var FOND = ['#efe8f8', '#fde6ee', '#e0f2f1', '#fdebdc', '#e3edfa', '#e5f3e8', '#fbf3d5'];
+var BORD = ['#c9b6e8', '#f0b9cc', '#a9d6d2', '#efc39f', '#b9cdea', '#b6d9bd', '#e6d79c'];
+var FONCE = ['#6a4fa3', '#a8456b', '#2a7a72', '#a5531b', '#2f5f9e', '#2f7a43', '#8a6d00'];
+var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+var MOIS_ABR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+var CRENEAUX_DEFAUT = { A: { ven: [14, 23], sam: [7, 23] }, R: { dim: [7, 23], lun: [6, 12] } };
+var SECONDES_PAR_JOUR = 3, SECONDES_FIXES = 60;   // calibre sur le 1er run (18 jours en 52 s + installation)
+
+// ------------------------------------------------------------------ etat
+function etatDefaut() {
+  return {
+    mode: 'ligne',
+    explo: { depart: 'TLS', jmin: 10, jmax: 21, nmin: 8, nmax: 15, budget: 150 },
+    depart: 'NTE', arrivee: 'TLS', periode: 'glissante', mois: 3, du: '', au: '',
+    aller: ['ven', 'sam'], retour: ['dim', 'lun'],
+    restriction: false, creneaux: { A: { ven: [14, 23], sam: [7, 23] }, R: { dim: [7, 23], lun: [6, 12] } },
+    escales: false, escMax: 1
+  };
+}
+var s = etatDefaut();
+try { var lu = JSON.parse(localStorage.getItem(CLE_ETAT) || 'null'); if (lu) s = Object.assign(s, lu); } catch (e) {}
+function sauver() { try { localStorage.setItem(CLE_ETAT, JSON.stringify(s)); } catch (e) {} }
+function jeton() { try { return localStorage.getItem(CLE_JETON) || ''; } catch (e) { return ''; } }
+
+// ------------------------------------------------------------------ dates (memes regles que recherche_vols.py)
+function auj() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function plusJours(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function plusMois(d, n) {
+  var m = d.getMonth() + n, y = d.getFullYear() + Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+  var fin = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(d.getDate(), fin));
+}
+function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function deIso(t) { var p = (t || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; }
+function wd(d) { return (d.getDay() + 6) % 7; }
+function court(d) { return ABR[wd(d)] + ' ' + d.getDate() + ' ' + MOIS_ABR[d.getMonth()]; }
+function long(d) { return (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()] + ' ' + d.getFullYear(); }
+
+function periodeReelle() {
+  var a = auj(), demain = plusJours(a, 1), debut, fin;
+  if (s.periode === 'glissante') { debut = demain; fin = plusMois(a, s.mois); }
+  else {
+    debut = deIso(s.du); fin = deIso(s.au);
+    if (!debut || !fin) return { erreur: 'Choisis les deux dates de la période.' };
+    if (fin < debut) return { erreur: 'La date « au » précède la date « du ».' };
+    if (fin < demain) return { erreur: 'La période est entièrement passée.' };
+    if (debut < demain) debut = demain;
+    if (fin > plusMois(a, 12)) return { erreur: 'Période au-delà de 12 mois.' };
+  }
+  var tronquee = false;
+  if (s.escales) { var f1 = plusJours(plusMois(debut, 1), -1); if (fin > f1) { fin = f1; tronquee = true; } }
+  return { debut: debut, fin: fin, tronquee: tronquee };
+}
+
+function ordreJours(liste) {
+  var ancre = JOURS.indexOf((s.aller.length ? s.aller : s.retour).slice().sort(function (x, y) { return JOURS.indexOf(x) - JOURS.indexOf(y); })[0]);
+  return liste.slice().sort(function (x, y) { return ((JOURS.indexOf(x) - ancre + 7) % 7) - ((JOURS.indexOf(y) - ancre + 7) % 7); });
+}
+
+// ------------------------------------------------------------------ parametres envoyes au moteur
+function parametres() {
+  var p = {
+    mode: 'ligne', depart: s.depart, arrivee: s.arrivee,
+    periode: s.periode === 'glissante' ? { type: 'glissante', mois: s.mois } : { type: 'dates', du: s.du, au: s.au },
+    jours_aller: ordreJours(s.aller), jours_retour: ordreJours(s.retour),
+    restriction_horaire: s.restriction,
+    escales: { active: s.escales, max: s.escMax }
+  };
+  if (s.restriction) {
+    p.creneaux_aller = {}; p.creneaux_retour = {};
+    p.jours_aller.forEach(function (k) { p.creneaux_aller[k] = creneau('A', k); });
+    p.jours_retour.forEach(function (k) { p.creneaux_retour[k] = creneau('R', k); });
+  }
+  return p;
+}
+function creneau(sens, k) { return (s.creneaux[sens] && s.creneaux[sens][k]) || CRENEAUX_DEFAUT[sens][k] || [0, 23]; }
+
+function erreurs() {
+  if (s.mode !== 'ligne') return 'Le mode Exploration n’est pas encore disponible (demande D-003).';
+  if (!/^[A-Z]{3}$/.test(s.depart) || !/^[A-Z]{3}$/.test(s.arrivee)) return 'Codes IATA : 3 lettres au départ et à l’arrivée.';
+  if (s.depart === s.arrivee) return 'Départ et arrivée identiques.';
+  if (!s.aller.length && !s.retour.length) return 'Coche au moins un jour d’aller ou de retour.';
+  var per = periodeReelle(); if (per.erreur) return per.erreur;
+  return '';
+}
+
+function nbJoursInterroges(per) {
+  var n = 0;
+  for (var d = new Date(per.debut); d <= per.fin; d = plusJours(d, 1)) {
+    var k = JOURS[wd(d)];
+    if (s.aller.indexOf(k) >= 0) n++;
+    if (s.retour.indexOf(k) >= 0) n++;
+  }
+  return n;
+}
+
+// ------------------------------------------------------------------ rendu
+function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function attrs(a, v) { return 'data-a="' + a + '"' + (v !== undefined ? ' data-v="' + esc(v) + '"' : ''); }
+function stepper(aria, a, v, txt) {
+  return '<div class="pas"><button type="button" class="bt blanc" aria-label="' + aria + ' moins" ' + attrs(a, v + ':-1') + '>−</button>' +
+    '<span class="v">' + txt + '</span><button type="button" class="bt blanc" aria-label="' + aria + ' plus" ' + attrs(a, v + ':1') + '>+</button></div>';
+}
+function puceJour(sens, i) {
+  var liste = sens === 'A' ? s.aller : s.retour, on = liste.indexOf(JOURS[i]) >= 0;
+  var st = on ? 'background:' + FONCE[i] + ';color:#fff;border:2px solid ' + FONCE[i] : 'background:' + FOND[i] + ';color:#3d3c39;border:1px solid ' + BORD[i];
+  return '<button type="button" class="jour" style="' + st + '" aria-pressed="' + on + '" aria-label="' + NOM[i] + '" ' + attrs('jour', sens + ':' + JOURS[i]) + '>' + LETTRE[i] + '</button>';
+}
+function rendreLigne() {
+  var per = periodeReelle(), h = '';
+  h += '<p class="intro large">Tous les vols d’un trajet, à l’aller et au retour, tous prix confondus.</p>';
+  h += '<section class="carte"><div class="titre">Trajet</div><div class="trajet">' +
+    '<div><label class="l" for="dep">Départ</label><input class="iata" id="dep" maxlength="3" autocomplete="off" value="' + esc(s.depart) + '" data-champ="depart"></div>' +
+    '<button type="button" class="bt" aria-label="Inverser départ et arrivée" ' + attrs('inverser') + ' style="height:48px">' +
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d1d1b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>' +
+    '<div><label class="l" for="arr">Arrivée</label><input class="iata" id="arr" maxlength="3" autocomplete="off" value="' + esc(s.arrivee) + '" data-champ="arrivee"></div>' +
+    '</div></section>';
+  h += '<section class="carte"><div class="titre">Période scrutée</div><div class="seg" role="group" aria-label="Type de période">' +
+    '<button type="button" aria-pressed="' + (s.periode === 'glissante') + '" ' + attrs('periode', 'glissante') + '>À partir d’aujourd’hui</button>' +
+    '<button type="button" aria-pressed="' + (s.periode === 'dates') + '" ' + attrs('periode', 'dates') + '>Entre deux dates</button></div>';
+  if (s.periode === 'glissante') {
+    h += '<div class="chips">' + [1, 2, 3, 6].map(function (m) {
+      return '<button type="button" class="chip" aria-pressed="' + (s.mois === m) + '" ' + attrs('mois', m) + '>' + m + ' mois</button>';
+    }).join('') + '</div>';
+  } else {
+    h += '<div class="deux"><div><label class="l" for="du">Du</label><input class="date" type="date" id="du" value="' + esc(s.du) + '" data-champ="du"></div>' +
+      '<div><label class="l" for="au">Au</label><input class="date" type="date" id="au" value="' + esc(s.au) + '" data-champ="au"></div></div>';
+    var a = auj(), pil = [];
+    for (var k = 0; k < 8; k++) {
+      var d1 = new Date(a.getFullYear(), a.getMonth() + k, 1);
+      pil.push('<button type="button" class="pilule" ' + attrs('mois-entier', iso(d1)) + '>' + MOIS[d1.getMonth()] + ' ' + d1.getFullYear() + '</button>');
+    }
+    h += '<div class="ligne-pilules">' + pil.join('') + '</div>';
+  }
+  if (!per.erreur) h += '<div class="aide">Du ' + court(per.debut) + ' ' + per.debut.getFullYear() + ' au ' + court(per.fin) + ' ' + per.fin.getFullYear() + '</div>';
+  h += '</section>';
+
+  var cote = function (sens) {
+    var dep = sens === 'A' ? s.depart : s.arrivee, arr = sens === 'A' ? s.arrivee : s.depart;
+    var liste = ordreJours(sens === 'A' ? s.aller : s.retour);
+    var t = '<div class="cote"><div style="font-size:13px;font-weight:600">' + (sens === 'A' ? 'Jours d’aller' : 'Jours de retour') + ' · ' + esc(dep) + ' → ' + esc(arr) + '</div>' +
+      '<div class="jours">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return puceJour(sens, i); }).join('') + '</div>';
+    if (s.restriction) liste.forEach(function (k) {
+      var i = JOURS.indexOf(k), c = creneau(sens, k);
+      t += '<div class="creneau" style="background:' + FOND[i] + ';border-left:4px solid ' + FONCE[i] + '"><span class="nom">' + NOM[i] + '</span>' +
+        stepper('Heure de début ' + NOM[i], 'heure', sens + ':' + k + ':0', c[0] + ' h') + '<span class="aide">à</span>' +
+        stepper('Heure de fin ' + NOM[i], 'heure', sens + ':' + k + ':1', c[1] + ' h') + '</div>';
+    });
+    return t + '</div>';
+  };
+  h += '<section class="carte large"><div class="bascule"><span class="titre">Jours et créneaux</span>' +
+    '<label class="bascule">Restriction horaire <input type="checkbox" ' + (s.restriction ? 'checked' : '') + ' ' + attrs('restriction') + '></label></div>' +
+    (s.restriction ? '' : '<p class="intro">Restriction désactivée : toutes les heures de la journée.</p>') +
+    '<div class="cotes">' + cote('A') + cote('R') + '</div></section>';
+
+  h += '<section class="carte large"><label class="bascule"><span>Si aucun vol direct : ouvrir aux escales</span>' +
+    '<input type="checkbox" ' + (s.escales ? 'checked' : '') + ' ' + attrs('escales') + '></label>';
+  if (s.escales) {
+    h += '<div class="stepper"><span class="aide">Escales max</span>' + stepper('Escales', 'escmax', 'x', s.escMax) + '</div>' +
+      '<p class="intro">Recherche plus lourde : avec escales, la période est limitée à 1 mois.</p>';
+    if (per.tronquee) h += '<p class="alerte" role="alert">La période choisie dépasse 1 mois : seul le premier mois sera scruté avec escales.</p>';
+  }
+  h += '</section>';
+  return h;
+}
+function rendreExplo() {
+  var e = s.explo, a = auj();
+  var pas = function (aria, champ, txt, sous) {
+    return '<div style="display:flex;flex-direction:column;gap:6px"><span class="aide">' + aria + '</span><div class="stepper">' +
+      '<button type="button" class="bt" aria-label="' + aria + ' moins" ' + attrs('explo', champ + ':-1') + '>−</button><span class="v">' + txt + '</span>' +
+      '<button type="button" class="bt" aria-label="' + aria + ' plus" ' + attrs('explo', champ + ':1') + '>+</button></div>' +
+      (sous ? '<span class="aide" style="text-align:center;color:#1f4e8c">' + sous + '</span>' : '') + '</div>';
+  };
+  return '<p class="alerte large" role="note">Mode Exploration : le formulaire est prêt, mais le moteur arrive avec la demande D-003. Le lancement est désactivé d’ici là.</p>' +
+    '<p class="intro large">Toutes les destinations directes depuis un aéroport, classées par prix aller-retour.</p>' +
+    '<section class="carte"><label class="titre" for="edep">Aéroport de départ (code IATA)</label>' +
+    '<input class="iata" id="edep" maxlength="3" autocomplete="off" value="' + esc(e.depart) + '" data-champ="explo.depart">' +
+    '<div class="ligne-pilules">' + ['TLS', 'NTE', 'BOD'].map(function (c) { return '<button type="button" class="pilule" ' + attrs('explo-dep', c) + '>' + c + '</button>'; }).join('') + '</div></section>' +
+    '<section class="carte"><div class="titre">Période de départ</div><div class="deux">' +
+    pas('Au plus tôt', 'jmin', 'J+' + e.jmin, court(plusJours(a, e.jmin))) + pas('Au plus tard', 'jmax', 'J+' + e.jmax, court(plusJours(a, e.jmax))) + '</div></section>' +
+    '<section class="carte"><div class="titre">Durée du séjour (nuits)</div><div class="deux">' +
+    pas('Minimum', 'nmin', e.nmin) + pas('Maximum', 'nmax', e.nmax) + '</div></section>' +
+    '<section class="carte"><div class="stepper"><span class="titre">Budget A/R max</span>' +
+    '<div class="pas"><button type="button" class="bt" aria-label="Moins 10 euros" ' + attrs('explo', 'budget:-10') + '>−</button><span class="v" style="min-width:72px">' + e.budget + ' €</span>' +
+    '<button type="button" class="bt" aria-label="Plus 10 euros" ' + attrs('explo', 'budget:10') + '>+</button></div></div></section>';
+}
+function listeJoursTexte(sens) {
+  var l = ordreJours(sens === 'A' ? s.aller : s.retour);
+  if (!l.length) return 'aucun jour';
+  return l.map(function (k) { var c = creneau(sens, k); return ABR[JOURS.indexOf(k)] + (s.restriction ? ' ' + c[0] + 'h–' + c[1] + 'h' : ''); }).join(', ');
+}
+function rendreResume() {
+  var r = document.getElementById('resume'), est = document.getElementById('estimation'), bt = document.getElementById('lancer');
+  var err = erreurs();
+  if (s.mode !== 'ligne') {
+    var e = s.explo, a = auj();
+    r.innerHTML = 'Exploration depuis <strong>' + esc(e.depart) + '</strong><br>Départ ' + court(plusJours(a, e.jmin)) + ' → ' + court(plusJours(a, e.jmax)) +
+      '<br>' + e.nmin + ' à ' + e.nmax + ' nuits · ≤ ' + e.budget + ' € A/R';
+    est.textContent = ''; bt.disabled = true; bt.title = err; return;
+  }
+  var per = periodeReelle();
+  r.innerHTML = '<strong>' + esc(s.depart) + ' ⇄ ' + esc(s.arrivee) + '</strong>' +
+    (per.erreur ? '' : ' · du ' + long(per.debut) + ' au ' + long(per.fin)) +
+    '<br>Aller ' + listeJoursTexte('A') + '<br>Retour ' + listeJoursTexte('R') +
+    '<br>' + (s.escales ? 'Escales (max ' + s.escMax + ') si aucun vol direct' : 'Vols directs uniquement');
+  if (err) { est.textContent = err; est.style.color = '#8e1c12'; bt.disabled = true; return; }
+  var n = nbJoursInterroges(per), sec = SECONDES_FIXES + n * SECONDES_PAR_JOUR * (s.escales ? 1.5 : 1);
+  est.style.color = '';
+  est.textContent = n + ' jours à interroger · durée estimée ≈ ' + Math.max(1, Math.round(sec / 60)) + ' min' +
+    (jeton() ? '' : ' · jeton GitHub à enregistrer avant de lancer');
+  bt.disabled = !jeton();
+}
+function rendre() {
+  document.querySelectorAll('.modes button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === s.mode)); });
+  document.getElementById('formulaire').innerHTML = s.mode === 'ligne' ? rendreLigne() : rendreExplo();
+  var j = !!jeton();
+  document.getElementById('carte-jeton').hidden = j;
+  document.getElementById('oublier').hidden = !j;
+  rendreResume();
+  sauver();
+}
+
+// ------------------------------------------------------------------ actions
+function borne(v, min, max) { return Math.max(min, Math.min(max, v)); }
+document.addEventListener('click', function (ev) {
+  var el = ev.target.closest('[data-a]'); if (!el) return;
+  var a = el.getAttribute('data-a'), v = el.getAttribute('data-v'), p = (v || '').split(':');
+  if (el.type === 'checkbox') return;   // gere par l'evenement change
+  switch (a) {
+    case 'mode': s.mode = v; break;
+    case 'inverser': var t = s.depart; s.depart = s.arrivee; s.arrivee = t; break;
+    case 'periode': s.periode = v;
+      if (v === 'dates' && !s.du) { var a0 = auj(), d1 = new Date(a0.getFullYear(), a0.getMonth() + 1, 1); s.du = iso(d1); s.au = iso(new Date(d1.getFullYear(), d1.getMonth() + 1, 0)); }
+      break;
+    case 'mois': s.mois = +v; break;
+    case 'mois-entier': var d = deIso(v); s.du = iso(d); s.au = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); break;
+    case 'jour':
+      var cle = p[0] === 'A' ? 'aller' : 'retour', i = s[cle].indexOf(p[1]);
+      if (i >= 0) s[cle].splice(i, 1); else s[cle].push(p[1]);
+      break;
+    case 'heure':
+      var c = creneau(p[0], p[1]).slice(), idx = +p[2];
+      c[idx] = borne(c[idx] + (+p[3]), 0, 23);
+      if (c[0] > c[1]) c[idx === 0 ? 1 : 0] = c[idx];
+      s.creneaux[p[0]] = s.creneaux[p[0]] || {}; s.creneaux[p[0]][p[1]] = c;
+      break;
+    case 'escmax': s.escMax = borne(s.escMax + (+p[1]), 1, 2); break;
+    case 'explo':
+      var lim = { jmin: [1, 330], jmax: [1, 330], nmin: [1, 60], nmax: [1, 60], budget: [20, 2000] }[p[0]];
+      s.explo[p[0]] = borne(s.explo[p[0]] + (+p[1]), lim[0], lim[1]);
+      if (s.explo.jmin > s.explo.jmax) { if (p[0] === 'jmin') s.explo.jmax = s.explo.jmin; else s.explo.jmin = s.explo.jmax; }
+      if (s.explo.nmin > s.explo.nmax) { if (p[0] === 'nmin') s.explo.nmax = s.explo.nmin; else s.explo.nmin = s.explo.nmax; }
+      break;
+    case 'explo-dep': s.explo.depart = v; break;
+    case 'lancer': lancer(); return;
+    case 'jeton-ok': enregistrerJeton(); return;
+    case 'jeton-oublier':
+      if (confirm('Oublier le jeton GitHub de cet appareil ?')) { localStorage.removeItem(CLE_JETON); rendre(); chargerRuns(); }
+      return;
+    case 'reprendre': reprendre(v); return;
+    default: return;
+  }
+  cacherRetour(); rendre();
+});
+document.addEventListener('change', function (ev) {
+  var el = ev.target, a = el.getAttribute('data-a');
+  if (a === 'restriction') { s.restriction = el.checked; cacherRetour(); rendre(); }
+  else if (a === 'escales') { s.escales = el.checked; cacherRetour(); rendre(); }
+  else if (el.hasAttribute('data-champ')) { lireChamp(el); rendre(); }
+});
+document.addEventListener('input', function (ev) {
+  var el = ev.target; if (!el.hasAttribute('data-champ')) return;
+  lireChamp(el); cacherRetour(); rendreResume(); sauver();
+});
+function lireChamp(el) {
+  var champ = el.getAttribute('data-champ'), v = el.value;
+  if (el.classList.contains('iata')) { v = v.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (el.value !== v) el.value = v; }
+  if (champ === 'explo.depart') s.explo.depart = v; else s[champ] = v;
+}
+
+// ------------------------------------------------------------------ GitHub
+function entetes() {
+  return { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + jeton(), 'X-GitHub-Api-Version': '2022-11-28' };
+}
+function messageErreur(r) {
+  if (r.status === 401) return 'Jeton refusé (401) : invalide ou expiré. Utilise « oublier le jeton » puis colles-en un nouveau.';
+  if (r.status === 403) return 'Accès refusé (403) : le jeton doit avoir la permission « Actions : read and write » sur veille-vols.';
+  if (r.status === 404) return 'Workflow ou dépôt introuvable (404) : vérifie que le jeton donne accès au dépôt veille-vols.';
+  if (r.status === 422) return 'GitHub a refusé les paramètres (422).';
+  return 'Erreur GitHub ' + r.status + '.';
+}
+function montrerRetour(ok, html) {
+  var el = document.getElementById('retour');
+  el.className = 'etat ' + (ok ? 'ok' : 'ko'); el.innerHTML = html; el.hidden = false;
+}
+function cacherRetour() { document.getElementById('retour').hidden = true; }
+function enregistrerJeton() {
+  var v = document.getElementById('jeton').value.trim();
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)) { alert('Ce texte ne ressemble pas à un jeton GitHub (il commence par github_pat_).'); return; }
+  localStorage.setItem(CLE_JETON, v);
+  document.getElementById('jeton').value = '';
+  rendre(); chargerRuns();
+}
+function lancer() {
+  var err = erreurs(); if (err) { montrerRetour(false, esc(err)); return; }
+  var params = parametres(), bt = document.getElementById('lancer');
+  bt.disabled = true; bt.textContent = 'Envoi…';
+  fetch(API + '/dispatches', {
+    method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, entetes()),
+    body: JSON.stringify({ ref: BRANCHE, inputs: { parametres: JSON.stringify(params) } })
+  }).then(function (r) {
+    if (r.status === 204) {
+      montrerRetour(true, 'Recherche lancée dans le cloud. Tu recevras le mail (tableau + rapport HTML joint) à la fin du traitement.');
+      setTimeout(chargerRuns, 4000); suivre();
+    } else montrerRetour(false, esc(messageErreur(r)));
+  }).catch(function () {
+    montrerRetour(false, 'Impossible de joindre GitHub (réseau ou blocage du navigateur).');
+  }).then(function () { bt.textContent = 'Lancer la recherche'; rendreResume(); });
+}
+
+var suivi = null;
+function suivre() { if (!suivi) suivi = setInterval(chargerRuns, 20000); }
+function titreRun(p) {
+  if (!p || p.mode !== 'ligne') return p && p.mode === 'exploration' ? 'Exploration ' + (p.depart || '') : 'Recherche';
+  var per = p.periode || {};
+  var t = per.type === 'dates' ? (function () { var d = deIso(per.du), f = deIso(per.au); return d && f ? court(d) + ' – ' + court(f) + ' ' + f.getFullYear() : ''; })()
+    : (per.mois || '?') + ' mois';
+  return 'Ligne ' + p.depart + ' ⇄ ' + p.arrivee + ' · ' + t;
+}
+function quand(t) {
+  var d = new Date(t), m = Math.round((Date.now() - d) / 60000);
+  if (m < 1) return 'à l’instant';
+  if (m < 60) return 'il y a ' + m + ' min';
+  var h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (iso(d) === iso(auj())) return 'aujourd’hui ' + h;
+  if (iso(d) === iso(plusJours(auj(), -1))) return 'hier ' + h;
+  return court(d) + ' ' + h;
+}
+function etatRun(r) {
+  if (r.status !== 'completed') return ['En cours', 'b-cours'];
+  if (r.conclusion === 'success') return ['Mail envoyé', 'b-ok'];
+  if (r.conclusion === 'cancelled') return ['Annulée', 'b-gris'];
+  return ['Échec', 'b-ko'];
+}
+var paramsRuns = {};
+function chargerRuns() {
+  var zone = document.getElementById('runs');
+  if (!jeton()) { zone.innerHTML = '<span class="aide">Disponible une fois le jeton enregistré.</span>'; return; }
+  fetch(API + '/runs?per_page=6&event=workflow_dispatch', { headers: entetes() }).then(function (r) {
+    if (!r.ok) { zone.innerHTML = '<span class="aide" style="color:#8e1c12">' + esc(messageErreur(r)) + '</span>'; return null; }
+    return r.json();
+  }).then(function (data) {
+    if (!data) return;
+    var runs = data.workflow_runs || [], enCours = false;
+    if (!runs.length) { zone.innerHTML = '<span class="aide">Aucune recherche pour l’instant.</span>'; return; }
+    zone.innerHTML = runs.map(function (r) {
+      var p = null, titre = r.display_title || '';
+      if (titre.indexOf(PREFIXE_RUN) === 0) { try { p = JSON.parse(titre.slice(PREFIXE_RUN.length)); } catch (e) {} }
+      if (p) paramsRuns[r.id] = p;
+      var e = etatRun(r); if (r.status !== 'completed') enCours = true;
+      var corps = '<span class="t">' + esc(titreRun(p)) + '</span><span class="q">' + esc(quand(r.created_at)) + '</span>';
+      return '<div class="run">' + (p ? '<button type="button" class="reprendre" ' + attrs('reprendre', r.id) + ' title="Reprendre ces paramètres">' + corps + '</button>' : '<div>' + corps + '</div>') +
+        '<a class="badge ' + e[1] + '" href="' + esc(r.html_url) + '" target="_blank" rel="noopener" title="Voir le run sur GitHub">' + e[0] + '</a></div>';
+    }).join('');
+    if (!enCours && suivi) { clearInterval(suivi); suivi = null; }
+    if (enCours) suivre();
+  }).catch(function () {
+    zone.innerHTML = '<span class="aide" style="color:#8e1c12">Impossible de joindre GitHub.</span>';
+  });
+}
+function reprendre(id) {
+  var p = paramsRuns[id]; if (!p || p.mode !== 'ligne') return;
+  s.mode = 'ligne'; s.depart = p.depart; s.arrivee = p.arrivee;
+  var per = p.periode || {};
+  if (per.type === 'dates') { s.periode = 'dates'; s.du = per.du; s.au = per.au; } else { s.periode = 'glissante'; s.mois = per.mois || 3; }
+  s.aller = (p.jours_aller || []).slice(); s.retour = (p.jours_retour || []).slice();
+  s.restriction = !!p.restriction_horaire;
+  if (p.creneaux_aller) s.creneaux.A = Object.assign({}, p.creneaux_aller);
+  if (p.creneaux_retour) s.creneaux.R = Object.assign({}, p.creneaux_retour);
+  s.escales = !!(p.escales && p.escales.active); s.escMax = (p.escales && p.escales.max) || 1;
+  cacherRetour(); rendre(); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+rendre();
+chargerRuns();
+})();
+</script>
+</body>
+</html>
