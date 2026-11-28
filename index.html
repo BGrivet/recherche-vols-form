@@ -143,6 +143,7 @@ var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'a
 var MOIS_ABR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 var CRENEAUX_DEFAUT = { A: { ven: [14, 23], sam: [7, 23] }, R: { dim: [7, 23], lun: [6, 12] } };
 var SECONDES_PAR_JOUR = 3, SECONDES_FIXES = 60;   // calibre sur le 1er run (18 jours en 52 s + installation)
+var DEST_ESTIMEES = 55, SECONDES_PAR_REQ_EXPLO = 1.6;  // Exploration : a recalibrer sur les premiers runs
 
 // ------------------------------------------------------------------ etat
 function etatDefaut() {
@@ -197,6 +198,10 @@ function ordreJours(liste) {
 
 // ------------------------------------------------------------------ parametres envoyes au moteur
 function parametres() {
+  if (s.mode !== 'ligne') {
+    var x = s.explo;
+    return { mode: 'exploration', depart: x.depart, jmin: x.jmin, jmax: x.jmax, nmin: x.nmin, nmax: x.nmax, budget: x.budget };
+  }
   var p = {
     mode: 'ligne', depart: s.depart, arrivee: s.arrivee,
     periode: s.periode === 'glissante' ? { type: 'glissante', mois: s.mois } : { type: 'dates', du: s.du, au: s.au },
@@ -214,7 +219,12 @@ function parametres() {
 function creneau(sens, k) { return (s.creneaux[sens] && s.creneaux[sens][k]) || CRENEAUX_DEFAUT[sens][k] || [0, 23]; }
 
 function erreurs() {
-  if (s.mode !== 'ligne') return 'Le mode Exploration n’est pas encore disponible (demande D-003).';
+  if (s.mode !== 'ligne') {
+    var x = s.explo;
+    if (!/^[A-Z]{3}$/.test(x.depart)) return 'Code IATA de départ : 3 lettres.';
+    if (x.jmax - x.jmin > 30) return 'Fenêtre de départ limitée à 31 jours (trop de requêtes au-delà).';
+    return '';
+  }
   if (!/^[A-Z]{3}$/.test(s.depart) || !/^[A-Z]{3}$/.test(s.arrivee)) return 'Codes IATA : 3 lettres au départ et à l’arrivée.';
   if (s.depart === s.arrivee) return 'Départ et arrivée identiques.';
   if (!s.aller.length && !s.retour.length) return 'Coche au moins un jour d’aller ou de retour.';
@@ -309,8 +319,7 @@ function rendreExplo() {
       '<button type="button" class="bt" aria-label="' + aria + ' plus" ' + attrs('explo', champ + ':1') + '>+</button></div>' +
       (sous ? '<span class="aide" style="text-align:center;color:#1f4e8c">' + sous + '</span>' : '') + '</div>';
   };
-  return '<p class="alerte large" role="note">Mode Exploration : le formulaire est prêt, mais le moteur arrive avec la demande D-003. Le lancement est désactivé d’ici là.</p>' +
-    '<p class="intro large">Toutes les destinations directes depuis un aéroport, classées par prix aller-retour.</p>' +
+  return '<p class="intro large">Toutes les destinations directes depuis un aéroport français (France métropolitaine exclue), classées par prix aller-retour. Recherche longue : compter 30 à 60 minutes avant le mail.</p>' +
     '<section class="carte"><label class="titre" for="edep">Aéroport de départ (code IATA)</label>' +
     '<input class="iata" id="edep" maxlength="3" autocomplete="off" value="' + esc(e.depart) + '" data-champ="explo.depart">' +
     '<div class="ligne-pilules">' + ['TLS', 'NTE', 'BOD'].map(function (c) { return '<button type="button" class="pilule" ' + attrs('explo-dep', c) + '>' + c + '</button>'; }).join('') + '</div></section>' +
@@ -333,8 +342,18 @@ function rendreResume() {
   if (s.mode !== 'ligne') {
     var e = s.explo, a = auj();
     r.innerHTML = 'Exploration depuis <strong>' + esc(e.depart) + '</strong><br>Départ ' + court(plusJours(a, e.jmin)) + ' → ' + court(plusJours(a, e.jmax)) +
-      '<br>' + e.nmin + ' à ' + e.nmax + ' nuits · ≤ ' + e.budget + ' € A/R';
-    est.textContent = ''; bt.disabled = true; bt.title = err; return;
+      '<br>' + e.nmin + ' à ' + e.nmax + ' nuits · ≤ ' + e.budget + ' € A/R<br>Vols directs uniquement';
+    if (err) { est.textContent = err; est.style.color = '#8e1c12'; bt.disabled = true; return; }
+    // ≈ 55 destinations hors France depuis TLS/NTE ; allers toujours, retours seulement si un aller est sous le budget
+    var w = e.jmax - e.jmin + 1, allers = DEST_ESTIMEES * w, retours = DEST_ESTIMEES * (w + e.nmax - e.nmin);
+    var bas = Math.round((SECONDES_FIXES + allers * SECONDES_PAR_REQ_EXPLO) / 60);
+    var haut = Math.round((SECONDES_FIXES + (allers + retours) * SECONDES_PAR_REQ_EXPLO) / 60);
+    est.style.color = '';
+    est.textContent = '≈ ' + DEST_ESTIMEES + ' destinations · durée estimée ' + bas + ' à ' + haut + ' min' +
+      (haut > 140 ? ' : trop long, réduis la fenêtre ou l’écart de nuits' : '') +
+      (jeton() ? '' : ' · jeton GitHub à enregistrer avant de lancer');
+    bt.disabled = !jeton() || haut > 140;
+    return;
   }
   var per = periodeReelle();
   r.innerHTML = '<strong>' + esc(s.depart) + ' ⇄ ' + esc(s.arrivee) + '</strong>' +
@@ -384,7 +403,7 @@ document.addEventListener('click', function (ev) {
       break;
     case 'escmax': s.escMax = borne(s.escMax + (+p[1]), 1, 2); break;
     case 'explo':
-      var lim = { jmin: [1, 330], jmax: [1, 330], nmin: [1, 60], nmax: [1, 60], budget: [20, 2000] }[p[0]];
+      var lim = { jmin: [1, 330], jmax: [1, 330], nmin: [1, 30], nmax: [1, 30], budget: [20, 2000] }[p[0]];
       s.explo[p[0]] = borne(s.explo[p[0]] + (+p[1]), lim[0], lim[1]);
       if (s.explo.jmin > s.explo.jmax) { if (p[0] === 'jmin') s.explo.jmax = s.explo.jmin; else s.explo.jmin = s.explo.jmax; }
       if (s.explo.nmin > s.explo.nmax) { if (p[0] === 'nmin') s.explo.nmax = s.explo.nmin; else s.explo.nmin = s.explo.nmax; }
@@ -459,7 +478,9 @@ function lancer() {
 var suivi = null;
 function suivre() { if (!suivi) suivi = setInterval(chargerRuns, 20000); }
 function titreRun(p) {
-  if (!p || p.mode !== 'ligne') return p && p.mode === 'exploration' ? 'Exploration ' + (p.depart || '') : 'Recherche';
+  if (p && p.mode === 'exploration')
+    return 'Exploration ' + p.depart + ' · J+' + p.jmin + ' à J+' + p.jmax + ' · ' + p.nmin + '–' + p.nmax + ' nuits · ≤ ' + p.budget + ' €';
+  if (!p || p.mode !== 'ligne') return 'Recherche';
   var per = p.periode || {};
   var t = per.type === 'dates' ? (function () { var d = deIso(per.du), f = deIso(per.au); return d && f ? court(d) + ' – ' + court(f) + ' ' + f.getFullYear() : ''; })()
     : (per.mois || '?') + ' mois';
@@ -507,7 +528,13 @@ function chargerRuns() {
   });
 }
 function reprendre(id) {
-  var p = paramsRuns[id]; if (!p || p.mode !== 'ligne') return;
+  var p = paramsRuns[id]; if (!p) return;
+  if (p.mode === 'exploration') {
+    s.mode = 'explo';
+    ['depart', 'jmin', 'jmax', 'nmin', 'nmax', 'budget'].forEach(function (k) { if (p[k] !== undefined) s.explo[k] = p[k]; });
+    cacherRetour(); rendre(); window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+  }
+  if (p.mode !== 'ligne') return;
   s.mode = 'ligne'; s.depart = p.depart; s.arrivee = p.arrivee;
   var per = p.periode || {};
   if (per.type === 'dates') { s.periode = 'dates'; s.du = per.du; s.au = per.au; } else { s.periode = 'glissante'; s.mois = per.mois || 3; }
