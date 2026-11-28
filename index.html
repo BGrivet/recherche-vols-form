@@ -143,7 +143,7 @@ var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'a
 var MOIS_ABR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 var CRENEAUX_DEFAUT = { A: { ven: [14, 23], sam: [7, 23] }, R: { dim: [7, 23], lun: [6, 12] } };
 var SECONDES_PAR_JOUR = 3, SECONDES_FIXES = 60;   // calibre sur le 1er run (18 jours en 52 s + installation)
-var DEST_ESTIMEES = 55, SECONDES_PAR_REQ_EXPLO = 1.6;  // Exploration : a recalibrer sur les premiers runs
+var DEST_ESTIMEES = 50, SECONDES_PAR_REQ_EXPLO = 1.55; // Exploration : 1er run TLS 28/11 = 50 destinations, 130 requetes en 197 s
 
 // ------------------------------------------------------------------ etat
 function etatDefaut() {
@@ -344,7 +344,7 @@ function rendreResume() {
     r.innerHTML = 'Exploration depuis <strong>' + esc(e.depart) + '</strong><br>Départ ' + court(plusJours(a, e.jmin)) + ' → ' + court(plusJours(a, e.jmax)) +
       '<br>' + e.nmin + ' à ' + e.nmax + ' nuits · ≤ ' + e.budget + ' € A/R<br>Vols directs uniquement';
     if (err) { est.textContent = err; est.style.color = '#8e1c12'; bt.disabled = true; return; }
-    // ≈ 55 destinations hors France depuis TLS/NTE ; allers toujours, retours seulement si un aller est sous le budget
+    // ≈ 50 destinations hors France depuis TLS/NTE ; allers toujours, retours seulement si un aller est sous le budget
     var w = e.jmax - e.jmin + 1, allers = DEST_ESTIMEES * w, retours = DEST_ESTIMEES * (w + e.nmax - e.nmin);
     var bas = Math.round((SECONDES_FIXES + allers * SECONDES_PAR_REQ_EXPLO) / 60);
     var haut = Math.round((SECONDES_FIXES + (allers + retours) * SECONDES_PAR_REQ_EXPLO) / 60);
